@@ -1,30 +1,23 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Shield,
   ShieldAlert,
   ShieldCheck,
   Key,
-  Lock,
-  Unlock,
   Terminal,
   Activity,
-  AlertTriangle,
   CheckCircle2,
   RefreshCw,
   Play,
   Square,
-  Globe,
   Smartphone,
   Cpu,
   Database,
-  ArrowRight,
   ArrowLeftRight,
-  Zap,
   Eye,
   EyeOff,
   Award,
   Plane,
-  Server,
   FileCode2,
   Cookie,
   Bug,
@@ -32,8 +25,7 @@ import {
   CloudOff,
   Crosshair,
   Search,
-  Wrench,
-  Check
+  Wrench
 } from 'lucide-react';
 
 // ============================================================================
@@ -151,10 +143,6 @@ function analyzePassword(password: string, costFactor: number) {
     slowTime: fmt(slowSeconds),
     isCommon
   };
-}
-
-function encodeBase64Url(obj: Record<string, unknown>): string {
-  return btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 // ============================================================================

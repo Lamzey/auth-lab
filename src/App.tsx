@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Shield,
   ShieldAlert,
@@ -10,7 +10,6 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
-  XCircle,
   RefreshCw,
   Play,
   Square,
@@ -71,7 +70,7 @@ interface LabCompletionState {
 // ============================================================================
 
 /**
- * Deterministic fast pseudo-hash (simulating MD5/SHA-256 hex digest)
+ * Deterministic fast pseudo-hash (simulating MD5/SHA-256 hex digest).
  * Guarantees identical inputs produce identical outputs, demonstrating
  * vulnerability to rainbow tables and duplicate password detection.
  */
@@ -146,7 +145,7 @@ function simulateSlowKdfHash(
 }
 
 /**
- * Estimates Shannon/character-pool password entropy in bits and human-readable crack times
+ * Estimates character-pool password entropy in bits and human-readable crack times
  */
 function analyzePasswordStrength(password: string, kdfCost: number) {
   if (!password) {
@@ -182,7 +181,6 @@ function analyzePasswordStrength(password: string, kdfCost: number) {
   if (/[0-9]/.test(password)) pool += 10;
   if (/[^a-zA-Z0-9]/.test(password)) pool += 33;
 
-  // Detect passphrase structure (multiple words separated by spaces or hyphens)
   const wordCount = password.trim().split(/[\s\-_]+/).filter(Boolean).length;
   let entropyBits = Math.round(password.length * Math.log2(Math.max(1, pool)));
   if (wordCount >= 4 && password.length >= 16) {
@@ -192,11 +190,8 @@ function analyzePasswordStrength(password: string, kdfCost: number) {
     entropyBits = Math.min(entropyBits, 18);
   }
 
-  // GPU cracking speed assumptions:
-  // Unsalted MD5/SHA-256 on modern multi-GPU rig: ~100 Billion guesses/sec (10^11)
-  // Salted bcrypt/Argon2id: scales inversely with 2^costFactor
   const fastGuessesPerSec = 1e11;
-  const baseSlowGuessesPerSec = 250000 / Math.pow(2, kdfCost - 8); // e.g., at cost 12 -> ~15,625/sec
+  const baseSlowGuessesPerSec = 250000 / Math.pow(2, kdfCost - 8);
 
   const keyspace = isCommonBreached ? 500 : Math.pow(2, Math.min(entropyBits, 128));
   const fastSeconds = keyspace / 2 / fastGuessesPerSec;
@@ -249,6 +244,11 @@ function formatDuration(seconds: number): string {
   return 'Centuries (> 1B years)';
 }
 
+function encodeBase64Url(obj: Record<string, unknown>): string {
+  const json = JSON.stringify(obj);
+  return btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 // ============================================================================
 // MAIN APPLICATION COMPONENT
 // ============================================================================
@@ -256,7 +256,7 @@ function formatDuration(seconds: number): string {
 export default function App() {
   const [activeTab, setActiveTab] = useState<ModuleId>('module1');
 
-  // Lab Completion & Hardening Tracker
+  // Lab Completion & Hardening Tracker across all 8 objectives
   const [progress, setProgress] = useState<LabCompletionState>({
     module1TestedCrack: false,
     module1HardenedKdf: false,
@@ -512,10 +512,9 @@ function ModuleOnePasswordInspector({
     setFastCracked(false);
     setSlowCracked(false);
 
-    const fastRatePerTick = 4_500_000_000; // 4.5B per 50ms (~90 GH/s)
+    const fastRatePerTick = 4_500_000_000;
     const slowRatePerTick = Math.max(1, Math.round(12000 / Math.pow(2, costFactor - 8)));
 
-    // Threshold needed to crack fast vs slow based on entropy
     const fastCrackThreshold =
       analysis.isCommonBreached || analysis.entropyBits < 45
         ? 18_000_000_000
@@ -553,7 +552,6 @@ function ModuleOnePasswordInspector({
     };
   }, []);
 
-  // Stop simulation if password changes
   useEffect(() => {
     if (isCracking && crackTimerRef.current) {
       clearInterval(crackTimerRef.current);
@@ -998,7 +996,6 @@ function ModuleTwoMfaSimulator({
   const [simStep, setSimStep] = useState<'idle' | 'credentials_sent' | 'mfa_sent' | 'complete'>('idle');
   const [pushNumberApproved, setPushNumberApproved] = useState<boolean>(true);
 
-  // Live 30-second TOTP rolling code timer
   const [totpSecondsLeft, setTotpSecondsLeft] = useState<number>(24);
   const [totpCode, setTotpCode] = useState<string>('482 919');
 
@@ -1017,7 +1014,6 @@ function ModuleTwoMfaSimulator({
     return () => clearInterval(timer);
   }, []);
 
-  // Reset simulation when changing factor or target URL
   useEffect(() => {
     setSimStep('idle');
   }, [selectedMfa, targetDomain, pushNumberApproved]);
@@ -1027,7 +1023,6 @@ function ModuleTwoMfaSimulator({
     ? 'https://auth-lab-sso.example/login'
     : 'https://sso.auth-lab.local/login';
 
-  // Determine final outcome of the authentication flow
   const outcome = useMemo(() => {
     if (!isPhishingDomain) {
       return {
@@ -1224,7 +1219,6 @@ function ModuleTwoMfaSimulator({
               <span className="text-[11px] font-mono text-slate-400 ml-1">User Browser</span>
             </div>
 
-            {/* Domain Toggle */}
             <div className="flex items-center bg-slate-900 rounded p-0.5 border border-slate-800 text-[10px] font-mono">
               <button
                 onClick={() => setTargetDomain('phishing')}
@@ -1249,7 +1243,6 @@ function ModuleTwoMfaSimulator({
             </div>
           </div>
 
-          {/* Browser URL Bar */}
           <div className="px-3.5 py-2 bg-slate-950/60 border-b border-slate-800">
             <div
               className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md border font-mono text-xs ${
@@ -1268,7 +1261,6 @@ function ModuleTwoMfaSimulator({
             </div>
           </div>
 
-          {/* Simulated Login Form & Factor UI */}
           <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 text-xs font-mono">
@@ -1282,7 +1274,6 @@ function ModuleTwoMfaSimulator({
                 </div>
               </div>
 
-              {/* Dynamic Factor Widget */}
               <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
                 {selectedMfa === 'sms' && (
                   <div className="flex items-center justify-between">
@@ -1380,9 +1371,7 @@ function ModuleTwoMfaSimulator({
             </span>
           </div>
 
-          {/* Visual Packet Flow Diagram */}
           <div className="space-y-3 my-auto">
-            {/* Step 1: Credentials */}
             <div
               className={`p-3 rounded-lg border transition-all ${
                 simStep !== 'idle'
@@ -1401,7 +1390,6 @@ function ModuleTwoMfaSimulator({
               </div>
             </div>
 
-            {/* Step 2: MFA Challenge/Response */}
             <div
               className={`p-3 rounded-lg border transition-all ${
                 simStep === 'mfa_sent' || simStep === 'complete'
@@ -1420,7 +1408,6 @@ function ModuleTwoMfaSimulator({
               </div>
             </div>
 
-            {/* Step 3: Session Cookie Issuance */}
             <div
               className={`p-3 rounded-lg border transition-all ${
                 simStep === 'complete'
@@ -1525,6 +1512,493 @@ function ModuleTwoMfaSimulator({
 }
 
 // ============================================================================
+// MODULE 3: CREDENTIAL STUFFING & RATE-LIMITING SOC CONSOLE
+// ============================================================================
+
+function ModuleThreeSocConsole({
+  progress,
+  onMarkProgress
+}: {
+  progress: LabCompletionState;
+  onMarkProgress: (key: keyof LabCompletionState) => void;
+}) {
+  // Policy Controls
+  const [breachCheckEnabled, setBreachCheckEnabled] = useState<boolean>(false);
+  const [throttlingPolicy, setThrottlingPolicy] = useState<'none' | 'hard_lockout' | 'progressive'>(
+    'none'
+  );
+  const [riskStepUpEnabled, setRiskStepUpEnabled] = useState<boolean>(false);
+
+  // Live Attack Burst State
+  const [isStuffingActive, setIsStuffingActive] = useState<boolean>(false);
+  const [totalRequests, setTotalRequests] = useState<number>(0);
+  const [blockedCount, setBlockedCount] = useState<number>(0);
+  const [compromisedCount, setCompromisedCount] = useState<number>(0);
+  const [travelerStatus, setTravelerStatus] = useState<
+    'idle' | 'allowed' | 'stepup_verified' | 'locked_out_dos'
+  >('idle');
+
+  const [logs, setLogs] = useState<LogEntry[]>([
+    {
+      id: 'init-1',
+      timestamp: '10:40:58Z',
+      method: 'POST',
+      endpoint: '/login',
+      user: 'alice',
+      ip: '192.0.2.15',
+      status: 200,
+      reason: 'authenticated_fido2',
+      category: 'legit_ok'
+    }
+  ]);
+
+  const attackTimerRef = useRef<number | null>(null);
+  const userSeqRef = useRef<number>(1);
+
+  const pushLog = (entry: Omit<LogEntry, 'id' | 'timestamp'>) => {
+    const ts = new Date().toISOString().split('T')[1].slice(0, 8) + 'Z';
+    setLogs((prev) => [
+      {
+        ...entry,
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: ts
+      },
+      ...prev.slice(0, 39)
+    ]);
+  };
+
+  // Simulated Credential Stuffing Botnet Burst
+  useEffect(() => {
+    if (!isStuffingActive) {
+      if (attackTimerRef.current) clearInterval(attackTimerRef.current);
+      return;
+    }
+
+    attackTimerRef.current = window.setInterval(() => {
+      const idx = userSeqRef.current++;
+      const username = `u${idx.toString().padStart(3, '0')}`;
+      const attackerIp = idx % 3 === 0 ? '198.51.100.44' : '203.0.113.88';
+      const hasReusedBreachedPassword = idx % 7 === 0;
+
+      setTotalRequests((c) => c + 1);
+
+      if (breachCheckEnabled && hasReusedBreachedPassword) {
+        setBlockedCount((c) => c + 1);
+        onMarkProgress('module3MitigatedAttack');
+        pushLog({
+          method: 'POST',
+          endpoint: '/login',
+          user: username,
+          ip: attackerIp,
+          status: 403,
+          reason: 'k_anonymity_breached_password_reset_required',
+          category: 'blocked'
+        });
+        return;
+      }
+
+      if (throttlingPolicy === 'progressive' && idx > 4) {
+        setBlockedCount((c) => c + 1);
+        onMarkProgress('module3MitigatedAttack');
+        pushLog({
+          method: 'POST',
+          endpoint: '/login',
+          user: username,
+          ip: attackerIp,
+          status: 429,
+          reason: 'rate_limited_exponential_backoff',
+          category: 'blocked'
+        });
+        return;
+      }
+
+      if (throttlingPolicy === 'hard_lockout' && idx > 5) {
+        setBlockedCount((c) => c + 1);
+        onMarkProgress('module3MitigatedAttack');
+        pushLog({
+          method: 'POST',
+          endpoint: '/login',
+          user: username,
+          ip: attackerIp,
+          status: 423,
+          reason: 'account_hard_locked_30m',
+          category: 'blocked'
+        });
+        return;
+      }
+
+      if (hasReusedBreachedPassword) {
+        if (riskStepUpEnabled) {
+          setBlockedCount((c) => c + 1);
+          onMarkProgress('module3MitigatedAttack');
+          pushLog({
+            method: 'POST',
+            endpoint: '/login',
+            user: username,
+            ip: attackerIp,
+            status: 401,
+            reason: 'anomalous_asn_stepup_mfa_failed',
+            category: 'stepup'
+          });
+        } else {
+          setCompromisedCount((c) => c + 1);
+          pushLog({
+            method: 'POST',
+            endpoint: '/login',
+            user: username,
+            ip: attackerIp,
+            status: 200,
+            reason: 'CREDENTIAL_STUFFING_ACCOUNT_TAKEOVER',
+            category: 'compromised'
+          });
+        }
+      } else {
+        setBlockedCount((c) => c + 1);
+        pushLog({
+          method: 'POST',
+          endpoint: '/login',
+          user: username,
+          ip: attackerIp,
+          status: 401,
+          reason: 'invalid_credentials',
+          category: 'blocked'
+        });
+      }
+    }, 320);
+
+    return () => {
+      if (attackTimerRef.current) clearInterval(attackTimerRef.current);
+    };
+  }, [isStuffingActive, breachCheckEnabled, throttlingPolicy, riskStepUpEnabled]);
+
+  // Simulate Legitimate Employee Traveling Abroad
+  const simulateTravelingEmployeeLogin = () => {
+    setTotalRequests((c) => c + 1);
+
+    if (throttlingPolicy === 'hard_lockout') {
+      setTravelerStatus('locked_out_dos');
+      pushLog({
+        method: 'POST',
+        endpoint: '/login',
+        user: 'alice (traveling)',
+        ip: '185.220.101.9',
+        status: 423,
+        reason: 'DENIAL_OF_SERVICE_ACCOUNT_LOCKED_BY_BOTNET',
+        category: 'legit_dos'
+      });
+      return;
+    }
+
+    if (riskStepUpEnabled) {
+      setTravelerStatus('stepup_verified');
+      onMarkProgress('module3ProtectedTraveler');
+      pushLog({
+        method: 'POST',
+        endpoint: '/login',
+        user: 'alice (traveling)',
+        ip: '185.220.101.9',
+        status: 200,
+        reason: 'new_geo_stepup_webauthn_passed',
+        category: 'stepup'
+      });
+    } else {
+      setTravelerStatus('allowed');
+      onMarkProgress('module3ProtectedTraveler');
+      pushLog({
+        method: 'POST',
+        endpoint: '/login',
+        user: 'alice (traveling)',
+        ip: '185.220.101.9',
+        status: 200,
+        reason: 'authenticated_no_lockout_dos',
+        category: 'legit_ok'
+      });
+    }
+  };
+
+  const resetSocMetrics = () => {
+    setIsStuffingActive(false);
+    setTotalRequests(0);
+    setBlockedCount(0);
+    setCompromisedCount(0);
+    setTravelerStatus('idle');
+    userSeqRef.current = 1;
+    setLogs([]);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* MODULE HEADER */}
+      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-cyan-400 text-xs font-mono uppercase tracking-wider">
+            <Activity className="w-4 h-4" />
+            <span>Module 03 // Automated Credential Attacks &amp; Adaptive Defenses</span>
+          </div>
+          <h2 className="text-lg sm:text-xl font-bold text-white">
+            Credential Stuffing &amp; Rate-Limiting SOC Console
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-400 max-w-3xl">
+            Defend <code className="text-cyan-300">POST /login</code> against automated credential stuffing bursts without causing Denial-of-Service (DoS) lockouts for legitimate employees traveling abroad.
+          </p>
+        </div>
+
+        {/* Checklist */}
+        <div className="bg-slate-950/90 border border-slate-800 rounded-lg p-3 space-y-1.5 min-w-[280px]">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Module Objectives
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            {progress.module3MitigatedAttack ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <div className="w-4 h-4 rounded-full border border-slate-600 shrink-0" />
+            )}
+            <span className={progress.module3MitigatedAttack ? 'text-slate-200' : 'text-slate-400'}>
+              Mitigate credential stuffing burst with defenses
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            {progress.module3ProtectedTraveler ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <div className="w-4 h-4 rounded-full border border-slate-600 shrink-0" />
+            )}
+            <span className={progress.module3ProtectedTraveler ? 'text-slate-200' : 'text-slate-400'}>
+              Allow traveling employee without lockout DoS
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* DEFENSE POLICY CONTROLS & TRAFFIC GENERATORS */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* LEFT: POLICY CONFIGURATION */}
+        <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Shield className="w-4 h-4 text-emerald-400" />
+              Authentication Endpoint Hardening Policy
+            </h3>
+          </div>
+
+          {/* Control 1: k-Anonymity Breach Screening */}
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                <Database className="w-3.5 h-3.5 text-cyan-400" />
+                1. Compromised-Password Screening (k-Anonymity)
+              </span>
+              <button
+                onClick={() => setBreachCheckEnabled(!breachCheckEnabled)}
+                className={`px-2.5 py-1 rounded text-xs font-mono font-semibold transition-colors ${
+                  breachCheckEnabled
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'bg-slate-800 text-slate-400 border border-slate-700'
+                }`}
+              >
+                {breachCheckEnabled ? 'ENABLED' : 'OFF'}
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Checks SHA-1 5-char hash prefixes against known breach corpuses to block reused leaked passwords.
+            </p>
+          </div>
+
+          {/* Control 2: Throttling / Lockout Strategy */}
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-3.5 space-y-2">
+            <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-amber-400" />
+              2. Brute-Force &amp; Rate-Limiting Strategy
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { id: 'none', label: 'None (Open)' },
+                { id: 'hard_lockout', label: 'Hard Lockout' },
+                { id: 'progressive', label: '429 Backoff' }
+              ].map((mode) => (
+                <button
+                  key={mode.id}
+                  onClick={() =>
+                    setThrottlingPolicy(mode.id as 'none' | 'hard_lockout' | 'progressive')
+                  }
+                  className={`py-1.5 px-2 rounded text-[11px] font-mono border transition-colors ${
+                    throttlingPolicy === mode.id
+                      ? mode.id === 'progressive'
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                        : mode.id === 'hard_lockout'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                      : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-slate-400">
+              {throttlingPolicy === 'hard_lockout'
+                ? 'Warning: Static lockouts after 5 failures let attackers intentionally lock out VIP/traveling users (DoS).'
+                : throttlingPolicy === 'progressive'
+                ? 'Optimal: Applies IP/ASN exponential backoff (HTTP 429) without locking legitimate user accounts.'
+                : 'Unprotected: Attackers can spray thousands of credentials per minute.'}
+            </p>
+          </div>
+
+          {/* Control 3: Risk-Based Step-Up MFA */}
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-purple-400" />
+                3. Risk-Based Step-Up Verification
+              </span>
+              <button
+                onClick={() => setRiskStepUpEnabled(!riskStepUpEnabled)}
+                className={`px-2.5 py-1 rounded text-xs font-mono font-semibold transition-colors ${
+                  riskStepUpEnabled
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'bg-slate-800 text-slate-400 border border-slate-700'
+                }`}
+              >
+                {riskStepUpEnabled ? 'ENABLED' : 'OFF'}
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Triggers WebAuthn/MFA step-up challenge when sign-ins originate from unfamiliar ASNs or geolocations.
+            </p>
+          </div>
+        </div>
+
+        {/* RIGHT: LIVE SOC TELEMETRY & TRAFFIC SIMULATOR */}
+        <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4">
+          {/* Action Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setIsStuffingActive(!isStuffingActive)}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs transition-all ${
+                  isStuffingActive
+                    ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                    : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                }`}
+              >
+                {isStuffingActive ? (
+                  <>
+                    <Square className="w-3.5 h-3.5 fill-current" />
+                    Stop Stuffing Attack
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    Launch Credential Stuffing Burst
+                  </>
+                )}
+              </button>
+
+              <button
+                onClick={simulateTravelingEmployeeLogin}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-lg font-semibold text-xs bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 transition-colors"
+              >
+                <Plane className="w-3.5 h-3.5" />
+                Test Traveling Employee Login
+              </button>
+            </div>
+
+            <button
+              onClick={resetSocMetrics}
+              className="px-2.5 py-1.5 rounded text-xs font-mono text-slate-400 hover:text-slate-200 bg-slate-950 border border-slate-800"
+            >
+              Clear Logs
+            </button>
+          </div>
+
+          {/* Live Counters */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+              <div className="text-[10px] uppercase text-slate-500 font-semibold">Total Logins</div>
+              <div className="font-mono text-lg font-bold text-white">{totalRequests}</div>
+            </div>
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+              <div className="text-[10px] uppercase text-emerald-400 font-semibold">
+                Blocked / Throttled
+              </div>
+              <div className="font-mono text-lg font-bold text-emerald-300">{blockedCount}</div>
+            </div>
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+              <div className="text-[10px] uppercase text-rose-400 font-semibold">
+                Account Takeovers
+              </div>
+              <div className="font-mono text-lg font-bold text-rose-400">{compromisedCount}</div>
+            </div>
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+              <div className="text-[10px] uppercase text-cyan-400 font-semibold">Traveler UX</div>
+              <div className="font-mono text-xs font-bold mt-1.5">
+                {travelerStatus === 'idle' && <span className="text-slate-500">Not Tested</span>}
+                {travelerStatus === 'allowed' && (
+                  <span className="text-emerald-400">200 OK (Allowed)</span>
+                )}
+                {travelerStatus === 'stepup_verified' && (
+                  <span className="text-cyan-300">200 OK (Step-Up)</span>
+                )}
+                {travelerStatus === 'locked_out_dos' && (
+                  <span className="text-rose-400">423 LOCKED (DoS!)</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Live Auth Log Stream */}
+          <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 h-64 overflow-y-auto font-mono text-[11px] space-y-1.5">
+            {logs.length === 0 ? (
+              <div className="text-slate-500 text-center py-12">
+                No authentication events recorded. Start a burst or test a traveler login.
+              </div>
+            ) : (
+              logs.map((log) => {
+                const rowColor =
+                  log.category === 'compromised' || log.category === 'legit_dos'
+                    ? 'text-rose-300 bg-rose-950/30 border-rose-500/30'
+                    : log.category === 'stepup'
+                    ? 'text-cyan-300 bg-cyan-950/25 border-cyan-500/30'
+                    : log.category === 'legit_ok'
+                    ? 'text-emerald-300 bg-emerald-950/25 border-emerald-500/30'
+                    : 'text-slate-300 bg-slate-900/70 border-slate-800/80';
+
+                return (
+                  <div
+                    key={log.id}
+                    className={`px-2.5 py-1.5 rounded border flex flex-wrap items-center justify-between gap-2 ${rowColor}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-slate-500">{log.timestamp}</span>
+                      <span className="font-bold">{log.method}</span>
+                      <span>{log.endpoint}</span>
+                      <span className="text-amber-300">user={log.user}</span>
+                      <span className="text-slate-400">ip={log.ip}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold">status={log.status}</span>
+                      <span className="opacity-90">reason={log.reason}</span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="flex items-start gap-2 text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+            <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+            <span>
+              <strong>Recommended Defense-in-Depth:</strong> Enable <strong>k-Anonymity Breach Checks</strong> + <strong>429 Progressive Backoff</strong> + <strong>Risk-Based Step-Up Verification</strong>, then test both the botnet burst and the traveling employee login.
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
 // MODULE 4: SESSION HIJACKING, JWT SECURITY & TOKEN ROTATION
 // ============================================================================
 
@@ -1535,11 +2009,6 @@ interface ModuleFourEventLog {
   status: number;
   detail: string;
   severity: 'vulnerable' | 'blocked' | 'info';
-}
-
-function encodeBase64Url(obj: Record<string, unknown>): string {
-  const json = JSON.stringify(obj);
-  return btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 function ModuleFourSessionJwtLab({
@@ -1629,14 +2098,12 @@ function ModuleFourSessionJwtLab({
 
   const signaturePreview = useMemo(() => {
     if (jwtAttackMode === 'none_alg') {
-      return ''; // Trailing dot with empty signature!
+      return '';
     }
     const base = `${encodeBase64Url(headerObj)}.${encodeBase64Url(payloadObj)}`;
     const secretTag = strongSigningKey ? 'RSA_2048_PRIVATE_KEY' : 'secret123';
     return simulateFastHexHash(`${base}:${secretTag}`, 32);
   }, [jwtAttackMode, headerObj, payloadObj, strongSigningKey]);
-
-  const rawJwtString = `${encodeBase64Url(headerObj)}.${encodeBase64Url(payloadObj)}.${signaturePreview}`;
 
   // Execute JWT Forgery / Verification Test
   const testForgedJwt = () => {
@@ -1676,7 +2143,6 @@ function ModuleFourSessionJwtLab({
         }
       }
     } else {
-      // Weak HMAC Secret Brute-Force / Tampering
       if (!strongSigningKey) {
         const result = {
           status: 200,
@@ -1796,7 +2262,6 @@ function ModuleFourSessionJwtLab({
     }
 
     if (refreshRotationEnabled && replayGen < tokenGeneration) {
-      // Reuse of an already-rotated refresh token detected!
       setFamilyRevoked(true);
       setSessionVerdict({
         status: 401,
@@ -1896,7 +2361,6 @@ function ModuleFourSessionJwtLab({
             </p>
           </div>
 
-          {/* Attack Vector Selector */}
           <div className="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs font-mono">
             <button
               onClick={() => {
@@ -1930,7 +2394,6 @@ function ModuleFourSessionJwtLab({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Decoded JWT Parts */}
           <div className="lg:col-span-7 space-y-3">
-            {/* Encoded Token String */}
             <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-[11px] break-all leading-relaxed">
               <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
                 Encoded Bearer Token (Authorization: Bearer &lt;token&gt;)
@@ -1944,7 +2407,6 @@ function ModuleFourSessionJwtLab({
               </span>
             </div>
 
-            {/* Decoded JSON Breakdown */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
               <div className="bg-slate-950 border border-rose-500/30 rounded-lg p-3">
                 <div className="text-[10px] uppercase text-rose-400 font-bold mb-1.5">
@@ -1997,7 +2459,6 @@ function ModuleFourSessionJwtLab({
                 API Gateway JWT Verification Policy
               </div>
 
-              {/* Control 1: Strict Algorithm Whitelist */}
               <div className="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg p-2.5">
                 <div>
                   <div className="text-xs font-semibold text-slate-200">
@@ -2022,7 +2483,6 @@ function ModuleFourSessionJwtLab({
                 </button>
               </div>
 
-              {/* Control 2: Strong Asymmetric Key */}
               <div className="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg p-2.5">
                 <div>
                   <div className="text-xs font-semibold text-slate-200">
@@ -2101,7 +2561,6 @@ function ModuleFourSessionJwtLab({
             </button>
           </div>
 
-          {/* XSS Payload Preview Box */}
           <div className="bg-slate-950 border border-rose-500/30 rounded-lg p-3 font-mono text-[11px] space-y-1">
             <div className="text-rose-400 flex items-center gap-1.5 font-semibold">
               <Bug className="w-3.5 h-3.5" />
@@ -2112,7 +2571,6 @@ function ModuleFourSessionJwtLab({
             </div>
           </div>
 
-          {/* Defense Toggles */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-3 space-y-2">
               <div className="text-xs font-bold text-slate-200">Cookie Storage Flags</div>
@@ -2171,7 +2629,6 @@ function ModuleFourSessionJwtLab({
             </div>
           </div>
 
-          {/* Action Buttons */}
           <div className="flex flex-wrap gap-2 pt-1">
             <button
               onClick={simulateXssPayload}
